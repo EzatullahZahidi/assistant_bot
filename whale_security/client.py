@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
-from urllib.parse import urljoin
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .scope import is_in_scope_url
@@ -21,24 +20,21 @@ class FetchResult:
     error: str | None = None
 
 
-class SameScopeRedirectHandler(HTTPRedirectHandler):
+class NoRedirectHandler(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        resolved = urljoin(req.full_url, newurl)
-        if not is_in_scope_url(resolved):
-            raise HTTPError(
-                resolved,
-                code,
-                "Redirect outside the configured host scope was blocked",
-                headers,
-                fp,
-            )
-        return super().redirect_request(req, fp, code, msg, headers, resolved)
+        raise HTTPError(
+            req.full_url,
+            code,
+            "Redirect responses are not followed; request cap remains exact",
+            headers,
+            fp,
+        )
 
 
 class SafeHTTPClient:
     def __init__(self, timeout: float = 8.0):
         self.timeout = timeout
-        self.opener = build_opener(SameScopeRedirectHandler)
+        self.opener = build_opener(NoRedirectHandler)
 
     def get(self, url: str) -> FetchResult:
         if not is_in_scope_url(url):
