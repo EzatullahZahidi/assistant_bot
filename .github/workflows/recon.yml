@@ -1,0 +1,44 @@
+name: WHALE Security Recon
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Authorized origin (this repository is restricted to https://nextm.me/)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whale-security-recon
+  cancel-in-progress: false
+
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run bounded public-surface recon
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          python -m whale_security.cli \
+            --target "$TARGET" \
+            --max-assets 8 \
+            --delay 1.5
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: whale-security-recon-report
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 14
